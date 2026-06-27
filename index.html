@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cooking To-Do - Daily AI Meal Planner & Budget Assistant</title>
+  <meta name="description" content="Generate a personalized breakfast, lunch, and dinner meal plan with interactive grocery lists, ingredient substitutions, and detailed budget analysis.">
+  
+  <!-- Tailwind CSS v3 CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts - Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Google Material Symbols -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Outfit', 'sans-serif'],
+          },
+          boxShadow: {
+            'material-1': '0 1px 3px 0 rgba(0,0,0,0.1), 0 1px 2px -1px rgba(0,0,0,0.1)',
+            'material-2': '0 4px 6px -1px rgba(0,0,0,0.08), 0 2px 4px -2px rgba(0,0,0,0.08)',
+            'material-3': '0 10px 15px -3px rgba(0,0,0,0.05), 0 4px 6px -4px rgba(0,0,0,0.05)',
+            'material-4': '0 20px 25px -5px rgba(0,0,0,0.04), 0 8px 10px -6px rgba(0,0,0,0.04)',
+          }
+        }
+      }
+    }
+  </script>
+  
+  <style>
+    /* Material Symbols Configuration */
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .material-symbols-fill {
+      font-variation-settings: 'FILL' 1;
+    }
+    
+    /* Scrollbar Styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+
+    /* Print styling to ensure a beautiful physical report */
+    @media print {
+      body {
+        background: white !important;
+        color: black !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-card {
+        border: 1px solid #e2e8f0 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+        margin-bottom: 1.5rem !important;
+        background: white !important;
+        color: black !important;
+      }
+      .print-grid {
+        display: block !important;
+      }
+      .step-checkbox, .grocery-checkbox {
+        border-color: #94a3b8 !important;
+      }
+    }
+    
+    /* Skeleton Pulse Animation Override */
+    @keyframes skeleton-glow {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 0.35; }
+    }
+    .animate-skeleton {
+      animation: skeleton-glow 1.5s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans min-h-screen flex flex-col transition-colors duration-300">
+
+  <!-- Header Bar -->
+  <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 no-print transition-colors duration-300">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <!-- Logo and App Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/30">
+          <span class="material-symbols-outlined material-symbols-fill text-2xl">restaurant</span>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400 bg-clip-text text-transparent">Cooking To-Do</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Personalized AI Chef & Budget Manager</p>
+        </div>
+      </div>
+      
+      <!-- Actions (API Settings & Theme Toggle) -->
+      <div class="flex items-center gap-2">
+        <!-- API Status Indicator -->
+        <button id="btn-open-settings" class="flex items-center gap-2 px-3.5 py-2 rounded-2xl border border-slate-200 dark:border-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all duration-200 relative group">
+          <span id="api-status-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+          <span class="text-sm font-medium hidden sm:inline">Gemini API Key</span>
+          <span class="material-symbols-outlined text-lg">settings</span>
+        </button>
+        
+        <!-- Dark Mode Toggle -->
+        <button id="btn-theme-toggle" class="p-2.5 rounded-2xl border border-slate-200 dark:border-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-350 transition-all duration-200" aria-label="Toggle dark mode">
+          <span id="theme-icon" class="material-symbols-outlined">dark_mode</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-6 md:py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      
+      <!-- Left Column: Settings Form -->
+      <section class="lg:col-span-5 no-print">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-3xl p-6 md:p-8 shadow-material-2 transition-colors duration-300">
+          <div class="flex items-center gap-3 mb-6">
+            <span class="material-symbols-outlined text-indigo-600 dark:text-indigo-400 text-2xl">tune</span>
+            <h2 class="text-lg font-bold">Plan Your Day</h2>
+          </div>
+          
+          <form id="meal-plan-form" class="space-y-5" novalidate>
+            <!-- Budget & People Row -->
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label for="input-budget" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Budget (₹) *</label>
+                <div class="relative">
+                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-medium">₹</span>
+                  <input type="number" id="input-budget" required min="50" max="10000" placeholder="e.g. 500" class="pl-8 pr-3.5 py-3 w-full rounded-2xl bg-slate-100/80 dark:bg-slate-800/85 border border-transparent focus:border-indigo-500 dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-950/50 outline-none text-sm font-medium transition-all duration-200">
+                </div>
+              </div>
+              <div>
+                <label for="input-people" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">No. of People *</label>
+                <div class="relative flex items-center">
+                  <button type="button" id="btn-people-dec" class="absolute left-1.5 p-1.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 select-none">-</button>
+                  <input type="number" id="input-people" required min="1" max="20" value="2" class="px-8 py-3 w-full text-center rounded-2xl bg-slate-100/80 dark:bg-slate-800/85 border border-transparent focus:border-indigo-500 dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-950/50 outline-none text-sm font-semibold transition-all duration-200">
+                  <button type="button" id="btn-people-inc" class="absolute right-1.5 p-1.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 select-none">+</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cooking Time Available -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Cooking Time Available *</label>
+              <div class="grid grid-cols-4 gap-2">
+                <label class="relative cursor-pointer">
+                  <input type="radio" name="time" value="15" checked class="sr-only peer">
+                  <div class="py-2.5 text-center rounded-xl bg-slate-100 dark:bg-slate-800 peer-checked:bg-indigo-600 peer-checked:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-xs font-semibold transition-all duration-200">15m</div>
+                </label>
+                <label class="relative cursor-pointer">
+                  <input type="radio" name="time" value="30" class="sr-only peer">
+                  <div class="py-2.5 text-center rounded-xl bg-slate-100 dark:bg-slate-800 peer-checked:bg-indigo-600 peer-checked:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-xs font-semibold transition-all duration-200">30m</div>
+                </label>
+                <label class="relative cursor-pointer">
+                  <input type="radio" name="time" value="60" class="sr-only peer">
+                  <div class="py-2.5 text-center rounded-xl bg-slate-100 dark:bg-slate-800 peer-checked:bg-indigo-600 peer-checked:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-xs font-semibold transition-all duration-200">60m</div>
+                </label>
+                <label class="relative cursor-pointer">
+                  <input type="radio" name="time" value="90+" class="sr-only peer">
+                  <div class="py-2.5 text-center rounded-xl bg-slate-100 dark:bg-slate-800 peer-checked:bg-indigo-600 peer-checked:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-xs font-semibold transition-all duration-200">90m+</div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Diet Preference -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Diet *</label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <label class="relative cursor-pointer">
+                  <input type="radio" name="diet" value="Vegetarian" checked class="sr-only peer">
+                  <div class="py-2 px-1 text-center rounded-xl bg-slate-100 dark:bg-slate-800 peer-checked:bg-indigo-600 peer-checked:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-xs font-semibold transition-all duration-200">Veg</div>
+                </label>
+                <label class="relative cursor-pointer">
+                  <input type="radio" name="diet" value="Vegan" class="sr-only peer">
+                  <div class="py-2 px-1 text-center rounded-xl bg-slate-100 dark:bg-slate-800 peer-checked:bg-indigo-600 peer-checked:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-xs font-semibold transition-all duration-200">Vegan</div>
+                </label>
+                <label class="relative cursor-pointer">
+                  <input type="radio" name="diet" value="Eggetarian" class="sr-only peer">
+                  <div class="py-2 px-1 text-center rounded-xl bg-slate-100 dark:bg-slate-800 peer-checked:bg-indigo-600 peer-checked:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-xs font-semibold transition-all duration-200">Egg</div>
+                </label>
+                <label class="relative cursor-pointer">
+                  <input type="radio" name="diet" value="Non-Vegetarian" class="sr-only peer">
+                  <div class="py-2 px-1 text-center rounded-xl bg-slate-100 dark:bg-slate-800 peer-checked:bg-indigo-600 peer-checked:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-xs font-semibold transition-all duration-200">Non-Veg</div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Cooking Skill Level -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Cooking Skill *</label>
+              <div class="grid grid-cols-3 gap-2">
+                <label class="relative cursor-pointer">
+                  <input type="radio" name="skill" value="Beginner" checked class="sr-only peer">
+                  <div class="py-2.5 text-center rounded-xl bg-slate-100 dark:bg-slate-800 peer-checked:bg-indigo-600 peer-checked:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-xs font-semibold transition-all duration-200">Beginner</div>
+                </label>
+                <label class="relative cursor-pointer">
+                  <input type="radio" name="skill" value="Intermediate" class="sr-only peer">
+                  <div class="py-2.5 text-center rounded-xl bg-slate-100 dark:bg-slate-800 peer-checked:bg-indigo-600 peer-checked:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-xs font-semibold transition-all duration-200">Intermed.</div>
+                </label>
+                <label class="relative cursor-pointer">
+                  <input type="radio" name="skill" value="Expert" class="sr-only peer">
+                  <div class="py-2.5 text-center rounded-xl bg-slate-100 dark:bg-slate-800 peer-checked:bg-indigo-600 peer-checked:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-xs font-semibold transition-all duration-200">Expert</div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Preferred Cuisine -->
+            <div>
+              <label for="input-cuisine" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Preferred Cuisine *</label>
+              <input type="text" id="input-cuisine" required placeholder="e.g. North Indian, Italian, Chinese" class="px-3.5 py-3 w-full rounded-2xl bg-slate-100/80 dark:bg-slate-800/85 border border-transparent focus:border-indigo-500 dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-950/50 outline-none text-sm font-medium transition-all duration-200">
+            </div>
+
+            <!-- Available Ingredients -->
+            <div>
+              <label for="input-ingredients" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Ingredients Already Available</label>
+              <textarea id="input-ingredients" placeholder="e.g. Potatoes, rice, onions, cooking oil, salt (separated by commas)" rows="2" class="px-3.5 py-3 w-full rounded-2xl bg-slate-100/80 dark:bg-slate-800/85 border border-transparent focus:border-indigo-500 dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-950/50 outline-none text-sm font-medium transition-all duration-200 resize-none"></textarea>
+            </div>
+
+            <!-- Allergies (Optional) -->
+            <div>
+              <label for="input-allergies" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Allergies / Avoidance (Optional)</label>
+              <input type="text" id="input-allergies" placeholder="e.g. Peanuts, Dairy, Gluten" class="px-3.5 py-3 w-full rounded-2xl bg-slate-100/80 dark:bg-slate-800/85 border border-transparent focus:border-indigo-500 dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-950/50 outline-none text-sm font-medium transition-all duration-200">
+            </div>
+
+            <!-- Action Button -->
+            <button type="submit" id="btn-generate" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold rounded-2xl py-4 px-6 shadow-lg shadow-indigo-600/25 hover:shadow-xl hover:shadow-indigo-600/35 transition-all duration-200 flex items-center justify-center gap-2">
+              <span class="material-symbols-outlined text-xl">auto_awesome</span>
+              <span>Generate Meal Plan</span>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Right Column: Response / Empty / Loading -->
+      <section class="lg:col-span-7 flex flex-col gap-6">
+        
+        <!-- API Setup Warning Callout (Dynamic display) -->
+        <div id="api-warning-banner" class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-3xl p-5 flex gap-4 no-print transition-all duration-300">
+          <span class="material-symbols-outlined text-amber-500 dark:text-amber-400 text-3xl shrink-0">key</span>
+          <div>
+            <h3 class="font-bold text-amber-900 dark:text-amber-200 text-sm">Gemini API Key Required</h3>
+            <p class="text-xs text-amber-800/90 dark:text-amber-400/90 mt-1">Please configure your Gemini API Key in the settings before generating a plan. Your key is stored securely in your browser's local storage.</p>
+            <button id="btn-configure-key" class="mt-3 px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-all duration-150">Configure Key</button>
+          </div>
+        </div>
+
+        <!-- Dynamic Content Area -->
+        <div id="content-container">
+
+          <!-- Empty State (Shown initially) -->
+          <div id="state-empty" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-3xl p-10 md:p-14 text-center shadow-material-1 transition-colors duration-300">
+            <div class="w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-850 flex items-center justify-center mx-auto mb-6 text-slate-400 dark:text-slate-500">
+              <span class="material-symbols-outlined text-4xl">skillet</span>
+            </div>
+            <h3 class="text-xl font-bold mb-2">No Meal Plan Generated</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">Fill out the configuration form on the left to generate your custom breakfast, lunch, and dinner plans aligned with your budget.</p>
+          </div>
+
+          <!-- Loading State (Skeleton Loaders) -->
+          <div id="state-loading" class="hidden space-y-6">
+            <!-- Animated progress bar -->
+            <div class="w-full bg-slate-200 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
+              <div class="bg-indigo-600 dark:bg-indigo-400 h-full rounded-full w-1/3 animate-[progress_2s_infinite_linear]" style="animation: progress-slide 1.5s infinite linear;"></div>
+            </div>
+            
+            <!-- Chef Message -->
+            <div class="flex items-center justify-center gap-3 py-2 text-indigo-600 dark:text-indigo-400">
+              <span class="material-symbols-outlined animate-spin">progress_activity</span>
+              <span id="loading-status-text" class="text-sm font-semibold tracking-wide uppercase">Consulting Chef Gemini...</span>
+            </div>
+
+            <!-- Skeleton Cards -->
+            <div class="space-y-6">
+              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-3xl p-6 shadow-sm space-y-4">
+                <div class="flex justify-between items-center">
+                  <div class="h-6 w-28 bg-slate-200 dark:bg-slate-800 rounded-lg animate-skeleton"></div>
+                  <div class="h-5 w-16 bg-slate-200 dark:bg-slate-800 rounded-lg animate-skeleton"></div>
+                </div>
+                <div class="h-7 w-3/4 bg-slate-200 dark:bg-slate-800 rounded-lg animate-skeleton"></div>
+                <div class="space-y-2">
+                  <div class="h-4 w-full bg-slate-200 dark:bg-slate-800 rounded-lg animate-skeleton"></div>
+                  <div class="h-4 w-5/6 bg-slate-200 dark:bg-slate-800 rounded-lg animate-skeleton"></div>
+                </div>
+              </div>
+              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-3xl p-6 shadow-sm space-y-4">
+                <div class="h-6 w-32 bg-slate-200 dark:bg-slate-800 rounded-lg animate-skeleton"></div>
+                <div class="h-7 w-1/2 bg-slate-200 dark:bg-slate-800 rounded-lg animate-skeleton"></div>
+                <div class="space-y-2">
+                  <div class="h-4 w-full bg-slate-200 dark:bg-slate-800 rounded-lg animate-skeleton"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Error State -->
+          <div id="state-error" class="hidden bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 rounded-3xl p-8 md:p-10 text-center shadow-material-1 transition-colors duration-300">
+            <div class="w-16 h-16 rounded-full bg-rose-100 dark:bg-rose-900/50 flex items-center justify-center mx-auto mb-5 text-rose-600 dark:text-rose-400">
+              <span class="material-symbols-outlined text-3xl">error</span>
+            </div>
+            <h3 class="text-lg font-bold text-rose-950 dark:text-rose-200 mb-2">Generation Failed</h3>
+            <p id="error-message-text" class="text-sm text-rose-800/90 dark:text-rose-400/90 max-w-sm mx-auto mb-6 leading-relaxed">Something went wrong while connecting with Gemini. Check your internet connection or API key setting.</p>
+            <button id="btn-retry" class="px-6 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-xl shadow-md transition-all duration-150 inline-flex items-center gap-2">
+              <span class="material-symbols-outlined text-lg">replay</span>
+              <span>Try Again</span>
+            </button>
+          </div>
+
+          <!-- Meal Plan Results (Shown dynamically when generated) -->
+          <div id="state-results" class="hidden space-y-8">
+            
+            <!-- Quick Actions Panel -->
+            <div class="flex items-center justify-between no-print bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-4 shadow-sm">
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm">event_note</span>
+                Your Personal Plan
+              </span>
+              <div class="flex gap-2">
+                <button id="btn-print" class="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-slate-800 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition-all">
+                  <span class="material-symbols-outlined text-base">print</span>
+                  Print
+                </button>
+              </div>
+            </div>
+
+            <!-- Breakfast, Lunch, Dinner Plan Container -->
+            <div class="space-y-6">
+              <!-- Breakfast Card -->
+              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-3xl p-6 md:p-8 shadow-material-2 print-card transition-colors duration-300">
+                <div class="flex justify-between items-start gap-4 mb-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-orange-150 dark:bg-orange-950/30 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+                      <span class="material-symbols-outlined material-symbols-fill text-xl">wb_twilight</span>
+                    </div>
+                    <div>
+                      <h3 class="text-sm font-semibold text-slate-500 dark:text-slate-450 uppercase tracking-wider">Breakfast Plan</h3>
+                      <h4 id="breakfast-title" class="text-lg md:text-xl font-bold text-slate-900 dark:text-slate-50">Dish Name</h4>
+                    </div>
+                  </div>
+                  <!-- Regenerate action button -->
+                  <button id="btn-regen-breakfast" class="no-print p-2 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800 rounded-xl text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition-all duration-200" title="Regenerate breakfast">
+                    <span class="material-symbols-outlined text-lg">sync</span>
+                  </button>
+                </div>
+                
+                <!-- Quick Info Badges -->
+                <div class="flex flex-wrap gap-2 mb-5">
+                  <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-350">
+                    <span class="material-symbols-outlined text-sm">schedule</span>
+                    <span id="breakfast-time">-- mins</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-350">
+                    <span class="material-symbols-outlined text-sm font-light">local_fire_department</span>
+                    <span id="breakfast-calories">-- kcal</span>
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                  <!-- Ingredients -->
+                  <div class="md:col-span-5">
+                    <h5 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5">Ingredients Required</h5>
+                    <ul id="breakfast-ingredients-list" class="space-y-1.5 text-sm list-disc pl-4 text-slate-650 dark:text-slate-350">
+                      <!-- List of items -->
+                    </ul>
+                  </div>
+                  <!-- Steps -->
+                  <div class="md:col-span-7">
+                    <h5 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5">Preparation Steps</h5>
+                    <ol id="breakfast-steps-list" class="space-y-3 text-sm text-slate-650 dark:text-slate-350">
+                      <!-- Steps items -->
+                    </ol>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Lunch Card -->
+              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-3xl p-6 md:p-8 shadow-material-2 print-card transition-colors duration-300">
+                <div class="flex justify-between items-start gap-4 mb-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-150 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                      <span class="material-symbols-outlined material-symbols-fill text-xl">wb_sunny</span>
+                    </div>
+                    <div>
+                      <h3 class="text-sm font-semibold text-slate-500 dark:text-slate-455 uppercase tracking-wider">Lunch Plan</h3>
+                      <h4 id="lunch-title" class="text-lg md:text-xl font-bold text-slate-900 dark:text-slate-55">Dish Name</h4>
+                    </div>
+                  </div>
+                  <button id="btn-regen-lunch" class="no-print p-2 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800 rounded-xl text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition-all duration-200" title="Regenerate lunch">
+                    <span class="material-symbols-outlined text-lg">sync</span>
+                  </button>
+                </div>
+                
+                <!-- Quick Info Badges -->
+                <div class="flex flex-wrap gap-2 mb-5">
+                  <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-350">
+                    <span class="material-symbols-outlined text-sm">schedule</span>
+                    <span id="lunch-time">-- mins</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-350">
+                    <span class="material-symbols-outlined text-sm">local_fire_department</span>
+                    <span id="lunch-calories">-- kcal</span>
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                  <!-- Ingredients -->
+                  <div class="md:col-span-5">
+                    <h5 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5">Ingredients Required</h5>
+                    <ul id="lunch-ingredients-list" class="space-y-1.5 text-sm list-disc pl-4 text-slate-650 dark:text-slate-350">
+                    </ul>
+                  </div>
+                  <!-- Steps -->
+                  <div class="md:col-span-7">
+                    <h5 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5">Preparation Steps</h5>
+                    <ol id="lunch-steps-list" class="space-y-3 text-sm text-slate-650 dark:text-slate-350">
+                    </ol>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Dinner Card -->
+              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-3xl p-6 md:p-8 shadow-material-2 print-card transition-colors duration-300">
+                <div class="flex justify-between items-start gap-4 mb-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-purple-150 dark:bg-purple-950/30 text-purple-650 dark:text-purple-400 flex items-center justify-center shrink-0">
+                      <span class="material-symbols-outlined material-symbols-fill text-xl">dark_mode</span>
+                    </div>
+                    <div>
+                      <h3 class="text-sm font-semibold text-slate-500 dark:text-slate-455 uppercase tracking-wider">Dinner Plan</h3>
+                      <h4 id="dinner-title" class="text-lg md:text-xl font-bold text-slate-900 dark:text-slate-55">Dish Name</h4>
+                    </div>
+                  </div>
+                  <button id="btn-regen-dinner" class="no-print p-2 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800 rounded-xl text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition-all duration-200" title="Regenerate dinner">
+                    <span class="material-symbols-outlined text-lg">sync</span>
+                  </button>
+                </div>
+                
+                <!-- Quick Info Badges -->
+                <div class="flex flex-wrap gap-2 mb-5">
+                  <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-350">
+                    <span class="material-symbols-outlined text-sm">schedule</span>
+                    <span id="dinner-time">-- mins</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-350">
+                    <span class="material-symbols-outlined text-sm">local_fire_department</span>
+                    <span id="dinner-calories">-- kcal</span>
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                  <!-- Ingredients -->
+                  <div class="md:col-span-5">
+                    <h5 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5">Ingredients Required</h5>
+                    <ul id="dinner-ingredients-list" class="space-y-1.5 text-sm list-disc pl-4 text-slate-650 dark:text-slate-350">
+                    </ul>
+                  </div>
+                  <!-- Steps -->
+                  <div class="md:col-span-7">
+                    <h5 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5">Preparation Steps</h5>
+                    <ol id="dinner-steps-list" class="space-y-3 text-sm text-slate-650 dark:text-slate-350">
+                    </ol>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Grocery List Checklist -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-3xl p-6 md:p-8 shadow-material-2 print-card transition-colors duration-300">
+              <div class="flex justify-between items-center gap-4 mb-6">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-indigo-150 dark:bg-indigo-950/30 text-indigo-650 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined material-symbols-fill text-xl">shopping_cart</span>
+                  </div>
+                  <div>
+                    <h3 class="text-sm font-semibold text-slate-500 dark:text-slate-455 uppercase tracking-wider">Required Groceries</h3>
+                    <h4 class="text-lg md:text-xl font-bold">Grocery Checklist</h4>
+                  </div>
+                </div>
+                <button id="btn-copy-grocery" class="no-print flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800 rounded-xl text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 text-xs font-semibold transition-all">
+                  <span id="copy-icon" class="material-symbols-outlined text-base">content_copy</span>
+                  <span id="copy-text">Copy List</span>
+                </button>
+              </div>
+
+              <!-- Groceries Grid Categories -->
+              <div id="grocery-categories-container" class="grid grid-cols-1 sm:grid-cols-2 gap-6 print-grid">
+                <!-- Dynamically populated from JS -->
+              </div>
+            </div>
+
+            <!-- Ingredient Substitutions -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-3xl p-6 md:p-8 shadow-material-2 print-card transition-colors duration-300">
+              <div class="flex items-center gap-3 mb-6">
+                <div class="w-10 h-10 rounded-xl bg-emerald-150 dark:bg-emerald-950/30 text-emerald-650 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-xl">swap_horiz</span>
+                </div>
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-500 dark:text-slate-455 uppercase tracking-wider">Ingredient Swaps</h3>
+                  <h4 class="text-lg md:text-xl font-bold">Recommended Substitutions</h4>
+                </div>
+              </div>
+
+              <div id="substitutions-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Dynamically populated -->
+              </div>
+            </div>
+
+            <!-- Budget Feasibility Analysis -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-3xl p-6 md:p-8 shadow-material-2 print-card transition-colors duration-300">
+              <div class="flex items-center gap-3 mb-6">
+                <div class="w-10 h-10 rounded-xl bg-sky-150 dark:bg-sky-950/30 text-sky-655 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-xl">payments</span>
+                </div>
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-500 dark:text-slate-455 uppercase tracking-wider">Financial Feasibility</h3>
+                  <h4 class="text-lg md:text-xl font-bold">Budget Feasibility Analysis</h4>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <!-- Entered Budget -->
+                <div class="bg-slate-50 dark:bg-slate-850 p-5 rounded-2xl border border-slate-100 dark:border-slate-800">
+                  <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Your Daily Budget</p>
+                  <p class="text-3xl font-bold mt-1 text-slate-900 dark:text-slate-50">₹<span id="budget-user">0</span></p>
+                </div>
+                <!-- Estimated Cost -->
+                <div class="bg-slate-50 dark:bg-slate-850 p-5 rounded-2xl border border-slate-100 dark:border-slate-800">
+                  <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Estimated Grocery Cost</p>
+                  <p class="text-3xl font-bold mt-1 text-slate-900 dark:text-slate-50">₹<span id="budget-estimated">0</span></p>
+                </div>
+                <!-- Status Badge -->
+                <div id="budget-status-card" class="p-5 rounded-2xl border flex flex-col justify-center">
+                  <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Status</p>
+                  <div class="flex items-center gap-2">
+                    <span id="budget-status-icon" class="material-symbols-outlined font-bold text-2xl">check_circle</span>
+                    <span id="budget-status-text" class="text-xl font-extrabold uppercase tracking-wide">Within Budget</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Budget Message / Recommendations container -->
+              <div id="budget-recommendation-box" class="p-5 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/60 hidden">
+                <div class="flex items-start gap-3">
+                  <span class="material-symbols-outlined text-amber-500 dark:text-amber-400 mt-0.5">savings</span>
+                  <div>
+                    <h5 class="text-sm font-bold text-amber-900 dark:text-amber-200">Recommendations to Stay in Budget</h5>
+                    <p class="text-xs text-amber-800 dark:text-amber-400/90 mt-1">To fit within your ₹<span id="budget-limit-rem"></span> limit, substitute premium ingredients with budget-friendly alternatives:</p>
+                    
+                    <ul id="budget-cheaper-subs-list" class="mt-3 space-y-2 text-xs font-semibold text-amber-900 dark:text-amber-300">
+                      <!-- Dynamically filled with cheap swaps -->
+                    </ul>
+                    
+                    <p class="text-xs font-bold text-amber-955 dark:text-amber-200 mt-4 pt-3 border-t border-amber-200/60 dark:border-amber-900/50">
+                      New Estimated Plan Cost: <span class="text-base text-emerald-600 dark:text-emerald-400">₹<span id="budget-new-total">0</span></span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- Within Budget positive card -->
+              <div id="budget-ok-box" class="p-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-250 dark:border-emerald-900/60 flex items-center gap-3">
+                <span class="material-symbols-outlined text-emerald-600 dark:text-emerald-400">thumb_up</span>
+                <p class="text-xs font-semibold text-emerald-800 dark:text-emerald-450">Excellent! Your cooking plan is economically sound and sits perfectly within your budget. No substitutions required.</p>
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800/80 py-6 text-center text-xs text-slate-500 dark:text-slate-450 no-print transition-colors duration-300 mt-auto">
+    <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <p>&copy; 2026 Cooking To-Do. Powered by Google Gemini. Built for PromptWars.</p>
+      <div class="flex gap-4">
+        <a href="#" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Privacy Policy</a>
+        <a href="#" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Terms of Service</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Material 3 Settings Modal (API Key configuration) -->
+  <div id="settings-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 dark:bg-slate-950/80 backdrop-blur-sm hidden no-print transition-opacity duration-300">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md p-6 md:p-8 shadow-material-4 transform scale-95 transition-all duration-300">
+      <div class="flex justify-between items-center mb-6">
+        <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
+          <span class="material-symbols-outlined">vpn_key</span>
+          <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">API Key Configuration</h3>
+        </div>
+        <button id="btn-close-settings" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label for="input-api-key" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Google Gemini API Key</label>
+          <input type="password" id="input-api-key" placeholder="AIzaSy..." class="px-3.5 py-3 w-full rounded-2xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-950 outline-none text-sm font-mono transition-all duration-200">
+          <p class="text-[11px] text-slate-500 dark:text-slate-450 mt-1.5 leading-relaxed">Your API key is saved solely inside your local browser storage and is sent directly to Google's Gemini API endpoints. It is never uploaded to any intermediate server.</p>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-3">
+          <button id="btn-clear-key" class="px-4 py-2 border border-slate-200 dark:border-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-rose-600 rounded-xl text-xs font-semibold transition-all">Clear Key</button>
+          <button id="btn-save-key" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-md shadow-indigo-600/10 hover:shadow-lg transition-all">Save Key</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
